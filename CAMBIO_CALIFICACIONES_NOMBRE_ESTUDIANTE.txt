@@ -1,0 +1,9 @@
+CAMBIO SOLICITADO: CALIFICACIONES POR NOMBRE DEL ESTUDIANTE
+
+Se conserva el funcionamiento anterior. En el módulo Calificaciones:
+- El selector muestra el nombre y número de cuenta de cada alumno con matrícula vigente.
+- Las matrículas canceladas no aparecen para ingresar calificaciones.
+- La tabla de calificaciones muestra el nombre del alumno, cuenta, asignatura, sección y período en lugar de mostrar solamente el ID de matrícula.
+- La calificación continúa guardándose por el ID interno de matrícula, sin cambiar la lógica de cálculo ni las demás funciones.
+
+Pruebas: 12 pruebas automatizadas aprobadas y validación de sintaxis JavaScript/Python.

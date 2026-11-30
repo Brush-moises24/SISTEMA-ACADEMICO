@@ -183,6 +183,12 @@ class CalificacionEntrada(BaseModel):
 class CalificacionRespuesta(CalificacionEntrada):
     id: int
     matricula_id: int
+    estudiante_cuenta: str | None = None
+    estudiante_nombre: str | None = None
+    asignatura_codigo: str | None = None
+    asignatura_nombre: str | None = None
+    seccion_codigo: str | None = None
+    periodo_nombre: str | None = None
     nota_final: float
     resultado: Literal["APROBADA", "REPROBADA"]
 

@@ -30,11 +30,21 @@ def listar_calificaciones(seccion_id: int | None = Query(default=None, gt=0)):
             f"""
             SELECT c.id, c.matricula_id, c.primer_parcial,
                    c.segundo_parcial, c.tercer_parcial, c.nota_final,
-                   c.observacion
+                   c.observacion,
+                   e.cuenta AS estudiante_cuenta,
+                   e.nombres || ' ' || e.apellidos AS estudiante_nombre,
+                   a.codigo AS asignatura_codigo,
+                   a.nombre AS asignatura_nombre,
+                   s.codigo AS seccion_codigo,
+                   p.anio || '-' || p.numero AS periodo_nombre
             FROM calificaciones c
             JOIN matriculas m ON m.id = c.matricula_id
+            JOIN estudiantes e ON e.id = m.estudiante_id
+            JOIN secciones s ON s.id = m.seccion_id
+            JOIN asignaturas a ON a.id = s.asignatura_id
+            JOIN periodos p ON p.id = s.periodo_id
             {where}
-            ORDER BY c.id
+            ORDER BY e.apellidos, e.nombres, c.id
             """,
             parametros,
         ).fetchall()

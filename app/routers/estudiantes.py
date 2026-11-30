@@ -62,6 +62,53 @@ def listar_estudiantes(
     return filas_a_lista(filas)
 
 
+
+
+@router.get("/{estudiante_id}/expediente")
+def obtener_expediente_estudiante(estudiante_id: int):
+    """Consulta integral del estudiante y sus asignaturas matriculadas."""
+    with conexion_lectura() as conexion:
+        estudiante = conexion.execute(
+            f"{CONSULTA_BASE} WHERE e.id = ?", (estudiante_id,)
+        ).fetchone()
+        if estudiante is None:
+            raise HTTPException(404, "Estudiante no encontrado")
+
+        matriculas = conexion.execute(
+            """
+            SELECT m.id AS matricula_id, a.codigo AS asignatura_codigo,
+                   a.nombre AS asignatura_nombre,
+                   a.unidades_valorativas,
+                   s.codigo AS seccion_codigo,
+                   d.nombres || ' ' || d.apellidos AS docente_nombre,
+                   d.numero_empleado,
+                   p.anio || '-' || p.numero AS periodo_nombre,
+                   s.dias, s.hora_inicio, s.hora_fin,
+                   au.codigo AS aula_codigo,
+                   m.fecha_matricula, m.estado AS estado_matricula,
+                   cal.primer_parcial, cal.segundo_parcial,
+                   cal.tercer_parcial, cal.nota_final
+            FROM matriculas m
+            JOIN secciones s ON s.id = m.seccion_id
+            JOIN asignaturas a ON a.id = s.asignatura_id
+            JOIN docentes d ON d.id = s.docente_id
+            JOIN periodos p ON p.id = s.periodo_id
+            LEFT JOIN aulas au ON au.id = s.aula_id
+            LEFT JOIN calificaciones cal ON cal.matricula_id = m.id
+            WHERE m.estudiante_id = ?
+            ORDER BY p.anio DESC, p.numero DESC, a.codigo
+            """,
+            (estudiante_id,),
+        ).fetchall()
+
+    return {
+        "estudiante": dict(estudiante),
+        "matriculas": [dict(fila) for fila in matriculas],
+        "total_asignaturas": len(matriculas),
+        "total_activas": sum(1 for fila in matriculas if fila["estado_matricula"] == "MATRICULADA"),
+    }
+
+
 @router.get("/{estudiante_id}", response_model=EstudianteRespuesta)
 def obtener_estudiante(estudiante_id: int):
     with conexion_lectura() as conexion:

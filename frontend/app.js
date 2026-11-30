@@ -282,10 +282,11 @@ async function renderMatriculas(){
 // ------------------------- Calificaciones -------------------------
 async function renderCalificaciones(){
   const datos=await apiFetch("/calificaciones");
-  const matriculas=await obtenerOpciones("matriculas");
+  // Mostrar únicamente matrículas vigentes (no canceladas) y conservar el nombre del alumno.
+  const matriculas=(await obtenerOpciones("matriculas")).filter(m=>m.estado!=="CANCELADA");
   contenidoModulo.innerHTML=`<div class="modulo-toolbar"><div><strong>Ingreso de calificaciones</strong><span>Los tres parciales calculan automáticamente la nota final y el resultado.</span></div></div>
-  <form id="form-calificacion" class="form-modulo-dinamico"><div class="rejilla-formulario modulo-form-grid"><div class="campo-modulo"><label>Matrícula</label><select name="matricula_id" required><option value="">Seleccione</option>${matriculas.map(m=>`<option value="${m.id}">${m.estudiante_cuenta} — ${m.estudiante_nombre} · ${m.asignatura_codigo} ${m.seccion_codigo}</option>`).join("")}</select></div><div class="campo-modulo"><label>Primer parcial</label><input name="primer_parcial" type="number" min="0" max="100" step="0.01" required></div><div class="campo-modulo"><label>Segundo parcial</label><input name="segundo_parcial" type="number" min="0" max="100" step="0.01" required></div><div class="campo-modulo"><label>Tercer parcial</label><input name="tercer_parcial" type="number" min="0" max="100" step="0.01" required></div><div class="campo-modulo"><label>Observación</label><input name="observacion" maxlength="250"></div></div><div class="acciones-formulario"><button class="boton-primario">Guardar calificación</button></div><p class="mensaje-formulario-dinamico"></p></form>
-  <div class="contenedor-tabla modulo-tabla-wrap"><table class="tabla-modulo"><thead><tr><th>Matrícula</th><th>Parcial 1</th><th>Parcial 2</th><th>Parcial 3</th><th>Nota final</th><th>Resultado</th><th>Acciones</th></tr></thead><tbody>${datos.map((c,i)=>`<tr><td>${c.matricula_id}</td><td>${c.primer_parcial}</td><td>${c.segundo_parcial}</td><td>${c.tercer_parcial}</td><td><strong>${c.nota_final}</strong></td><td>${c.resultado}</td><td><button class="boton-icono peligro" data-eliminar-c="${i}">Eliminar</button></td></tr>`).join("")}</tbody></table></div>`;
+  <form id="form-calificacion" class="form-modulo-dinamico"><div class="rejilla-formulario modulo-form-grid"><div class="campo-modulo"><label>Matrícula</label><select name="matricula_id" required><option value="">Seleccione un alumno matriculado</option>${matriculas.map(m=>`<option value="${m.id}">${m.estudiante_nombre} (${m.estudiante_cuenta}) — ${m.asignatura_codigo} ${m.seccion_codigo}</option>`).join("")}</select></div><div class="campo-modulo"><label>Primer parcial</label><input name="primer_parcial" type="number" min="0" max="100" step="0.01" required></div><div class="campo-modulo"><label>Segundo parcial</label><input name="segundo_parcial" type="number" min="0" max="100" step="0.01" required></div><div class="campo-modulo"><label>Tercer parcial</label><input name="tercer_parcial" type="number" min="0" max="100" step="0.01" required></div><div class="campo-modulo"><label>Observación</label><input name="observacion" maxlength="250"></div></div><div class="acciones-formulario"><button class="boton-primario">Guardar calificación</button></div><p class="mensaje-formulario-dinamico"></p></form>
+  <div class="contenedor-tabla modulo-tabla-wrap"><table class="tabla-modulo"><thead><tr><th>Estudiante</th><th>Asignatura</th><th>Sección</th><th>Período</th><th>Parcial 1</th><th>Parcial 2</th><th>Parcial 3</th><th>Nota final</th><th>Resultado</th><th>Acciones</th></tr></thead><tbody>${datos.map((c,i)=>`<tr><td><strong>${c.estudiante_nombre||"Estudiante no disponible"}</strong><br><small>${c.estudiante_cuenta||""}</small></td><td>${c.asignatura_codigo||""} — ${c.asignatura_nombre||""}</td><td>${c.seccion_codigo||"—"}</td><td>${c.periodo_nombre||"—"}</td><td>${c.primer_parcial}</td><td>${c.segundo_parcial}</td><td>${c.tercer_parcial}</td><td><strong>${c.nota_final}</strong></td><td>${c.resultado}</td><td><button class="boton-icono peligro" data-eliminar-c="${i}">Eliminar</button></td></tr>`).join("")}</tbody></table></div>`;
   document.getElementById("form-calificacion").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,msg=f.querySelector(".mensaje-formulario-dinamico");try{await apiFetch(`/calificaciones/matricula/${f.matricula_id.value}`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({primer_parcial:Number(f.primer_parcial.value),segundo_parcial:Number(f.segundo_parcial.value),tercer_parcial:Number(f.tercer_parcial.value),observacion:f.observacion.value.trim()||null})});msg.textContent="Calificación guardada. Nota final calculada automáticamente.";msg.className="mensaje-formulario-dinamico exito";opcionesCache={};await cargarModulo("calificaciones");cargarDashboard();}catch(err){msg.textContent=err.message;msg.className="mensaje-formulario-dinamico error";}});
   contenidoModulo.querySelectorAll("[data-eliminar-c]").forEach(b=>b.addEventListener("click",async()=>{const c=datos[Number(b.dataset.eliminarC)];if(!confirm(`¿Eliminar la calificación de la matrícula ${c.matricula_id}?`))return;try{await apiFetch(`/calificaciones/matricula/${c.matricula_id}`,{method:"DELETE"});opcionesCache={};await cargarModulo("calificaciones");cargarDashboard();}catch(e){alert(e.message);}}));
 }
@@ -327,7 +328,49 @@ function cancelarEdicion(){formularioEstudiante.reset();campoEstudianteId.value=
 botonCancelarEdicion.addEventListener("click",cancelarEdicion);
 async function eliminarEstudiante(e){if(!confirm(`¿Eliminar a ${e.nombres} ${e.apellidos}?`))return;try{await apiFetch(`/estudiantes/${e.id}`,{method:"DELETE"});cargarDashboard();cargarEstudiantes(campoBuscar.value.trim());opcionesCache={};}catch(error){alert(error.message);}}
 async function cargarEstudiantes(buscar=""){try{const estudiantes=await apiFetch(`/estudiantes${buscar?`?buscar=${encodeURIComponent(buscar)}`:""}`);renderizarTablaEstudiantes(estudiantes);opcionesCache.estudiantes=estudiantes;}catch(error){cuerpoTablaEstudiantes.innerHTML="";textoSinResultados.textContent="No se pudo cargar la lista de estudiantes.";textoSinResultados.classList.remove("oculto");}}
-function renderizarTablaEstudiantes(estudiantes){cuerpoTablaEstudiantes.innerHTML="";if(!estudiantes.length){textoSinResultados.textContent="No se encontraron estudiantes con ese criterio.";textoSinResultados.classList.remove("oculto");return;}textoSinResultados.classList.add("oculto");estudiantes.forEach(e=>{const fila=document.createElement("tr");fila.innerHTML=`<td>${e.cuenta}</td><td>${e.nombres} ${e.apellidos}</td><td>${e.correo}</td><td>${e.carrera_nombre}</td><td>${pastillaEstado(e.estado)}</td><td class="acciones-fila"><button type="button" class="boton-icono" data-accion="editar">Editar</button><button type="button" class="boton-icono peligro" data-accion="eliminar">Eliminar</button></td>`;fila.querySelector('[data-accion="editar"]').onclick=()=>editarEstudiante(e);fila.querySelector('[data-accion="eliminar"]').onclick=()=>eliminarEstudiante(e);cuerpoTablaEstudiantes.appendChild(fila);});}
+function renderizarTablaEstudiantes(estudiantes){cuerpoTablaEstudiantes.innerHTML="";if(!estudiantes.length){textoSinResultados.textContent="No se encontraron estudiantes con ese criterio.";textoSinResultados.classList.remove("oculto");return;}textoSinResultados.classList.add("oculto");estudiantes.forEach(e=>{const fila=document.createElement("tr");fila.innerHTML=`<td>${e.cuenta}</td><td><button type="button" class="enlace-estudiante" data-abrir-expediente>${e.nombres} ${e.apellidos}</button></td><td>${e.correo}</td><td>${e.carrera_nombre}</td><td>${pastillaEstado(e.estado)}</td><td class="acciones-fila"><button type="button" class="boton-icono" data-accion="editar">Editar</button><button type="button" class="boton-icono peligro" data-accion="eliminar">Eliminar</button></td>`;fila.querySelector("[data-abrir-expediente]").onclick=()=>verExpedienteEstudiante(e);fila.querySelector('[data-accion="editar"]').onclick=()=>editarEstudiante(e);fila.querySelector('[data-accion="eliminar"]').onclick=()=>eliminarEstudiante(e);cuerpoTablaEstudiantes.appendChild(fila);});}
+
+async function verExpedienteEstudiante(estudiante) {
+  const anterior = document.getElementById("modal-expediente-estudiante");
+  if (anterior) anterior.remove();
+  const modal = document.createElement("div");
+  modal.id = "modal-expediente-estudiante";
+  modal.className = "modal-expediente";
+  modal.innerHTML = `<section class="expediente-panel" role="dialog" aria-modal="true" aria-labelledby="expediente-titulo">
+    <div class="expediente-cabecera"><div><span class="etiqueta">EXPEDIENTE ACADÉMICO</span><h2 id="expediente-titulo">Cargando expediente...</h2></div><button type="button" class="boton-secundario" data-cerrar-expediente>Cerrar ✕</button></div>
+    <div class="expediente-cuerpo"><div class="tabla-vacia">Consultando información del estudiante...</div></div>
+  </section>`;
+  document.body.appendChild(modal);
+  const cerrar=()=>modal.remove();
+  modal.querySelector("[data-cerrar-expediente]").onclick=cerrar;
+  modal.addEventListener("click",e=>{if(e.target===modal)cerrar();});
+  try {
+    const data=await apiFetch(`/estudiantes/${estudiante.id}/expediente`);
+    const e=data.estudiante;
+    const filas=data.matriculas.map(m=>`<tr>
+      <td><strong>${m.asignatura_codigo}</strong><br>${m.asignatura_nombre}</td>
+      <td>${m.seccion_codigo}</td><td>${m.docente_nombre}<br><small>${m.numero_empleado}</small></td>
+      <td>${m.periodo_nombre}</td><td>${m.dias || "—"}<br>${m.hora_inicio || ""} ${m.hora_fin ? "– "+m.hora_fin : ""}</td>
+      <td>${m.nota_final ?? "Pendiente"}</td><td><span class="pastilla-estado ${m.estado_matricula==="MATRICULADA"?"pastilla-activo":"pastilla-neutral"}">${m.estado_matricula}</span></td>
+    </tr>`).join("");
+    modal.querySelector("#expediente-titulo").textContent=`${e.nombres} ${e.apellidos}`;
+    modal.querySelector(".expediente-cuerpo").innerHTML=`
+      <div class="expediente-datos">
+        <div><small>Número de cuenta</small><strong>${e.cuenta}</strong></div>
+        <div><small>Carrera</small><strong>${e.carrera_nombre}</strong></div>
+        <div><small>Correo</small><strong>${e.correo}</strong></div>
+        <div><small>Teléfono</small><strong>${e.telefono || "No registrado"}</strong></div>
+        <div><small>Estado</small><strong>${e.estado}</strong></div>
+        <div><small>Asignaturas registradas</small><strong>${data.total_asignaturas} · ${data.total_activas} activas</strong></div>
+      </div>
+      <div class="expediente-tabla-titulo"><h3>Asignaturas y matrículas</h3><button class="boton-secundario" type="button" data-imprimir-expediente>Imprimir ficha</button></div>
+      <div class="contenedor-tabla"><table><thead><tr><th>Asignatura</th><th>Sección</th><th>Docente</th><th>Período</th><th>Horario</th><th>Nota final</th><th>Estado</th></tr></thead><tbody>${filas || '<tr><td colspan="7" class="tabla-vacia">Este estudiante todavía no tiene matrículas registradas.</td></tr>'}</tbody></table></div>`;
+    modal.querySelector("[data-imprimir-expediente]").onclick=()=>window.print();
+  } catch(error) {
+    modal.querySelector(".expediente-cuerpo").innerHTML=`<p class="mensaje-error">${error.message || "No se pudo consultar el expediente."}</p>`;
+  }
+}
+
 function pastillaEstado(estado){if(estado==="ACTIVO")return `<span class="pastilla-estado pastilla-activo">Activo</span>`;return `<span class="pastilla-estado pastilla-neutral">${({INACTIVO:"Inactivo",GRADUADO:"Graduado"})[estado]??estado}</span>`;}
 botonActualizar.addEventListener("click",()=>{cargarDashboard();cargarEstudiantes(campoBuscar.value.trim());if(moduloActual)cargarModulo(moduloActual);});
 campoBuscar.addEventListener("input",()=>{clearTimeout(temporizadorBusqueda);temporizadorBusqueda=setTimeout(()=>cargarEstudiantes(campoBuscar.value.trim()),300);});
